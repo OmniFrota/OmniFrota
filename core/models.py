@@ -153,137 +153,137 @@ class pecas(models.Model):  # Mantém o catálogo de peças e seus saldos.
 
 
 class funcionarios(models.Model):
-    id_funcionario = models.AutoField(primary_key=True)
-    nome = models.CharField(max_length=30)
-    setor = models.CharField(max_length=30)
-    id_cargo = models.ForeignKey('cargos', on_delete=models.SET_NULL, null=True, blank=True)
+    id_funcionario = models.AutoField(primary_key=True)  # Identificador numérico do funcionário.
+    nome = models.CharField(max_length=30)  # Nome do funcionário.
+    setor = models.CharField(max_length=30)  # Setor em que o funcionário atua.
+    id_cargo = models.ForeignKey('cargos', on_delete=models.SET_NULL, null=True, blank=True)  # Cargo opcional associado.
 
-    def __str__(self):
-        return self.nome
+    def __str__(self):  # Define o texto usado para identificar o funcionário.
+        return self.nome  # Exibe o nome cadastrado.
 
 
 class equipamentos(models.Model):
-    id_equipamento = models.AutoField(primary_key=True)
-    nome = models.CharField(max_length=30)
-    funcao = models.CharField(max_length=100)
-    status = models.CharField(
-        max_length=20,
-        choices=[('disponivel', 'Disponível'), ('em uso', 'Em Uso'), ('manutencao', 'Manutenção')],
-        default='disponivel',
+    id_equipamento = models.AutoField(primary_key=True)  # Identificador numérico do equipamento.
+    nome = models.CharField(max_length=30)  # Nome usado para localizar o equipamento.
+    funcao = models.CharField(max_length=100)  # Descrição da função do equipamento.
+    status = models.CharField(  # Situação atual do equipamento.
+        max_length=20,  # Limita o tamanho do valor salvo.
+        choices=[('disponivel', 'Disponível'), ('em uso', 'Em Uso'), ('manutencao', 'Manutenção')],  # Define os estados válidos.
+        default='disponivel',  # Inicia o equipamento como disponível.
     )
-    id_peca = models.ForeignKey('pecas', on_delete=models.CASCADE)
+    id_peca = models.ForeignKey('pecas', on_delete=models.CASCADE)  # Peça vinculada ao equipamento.
 
-    def __str__(self):
-        return self.nome
+    def __str__(self):  # Define o texto usado para identificar o equipamento.
+        return self.nome  # Exibe o nome cadastrado.
 
 
 class estoque(models.Model):
-    id_estoque = models.AutoField(primary_key=True)
-    quantidade = models.IntegerField()
-    quantidade_saida = models.PositiveIntegerField(default=0)
-    data_entrada = models.DateField(auto_now_add=True)
-    data_saida = models.DateField(null=True, blank=True)
-    id_peca = models.ForeignKey('pecas', on_delete=models.CASCADE)
-    id_fornecedor = models.ForeignKey('fornecedores', on_delete=models.CASCADE)
-    id_equipamento = models.ForeignKey('equipamentos', on_delete=models.SET_NULL, null=True, blank=True)
-    id_funcionario = models.ForeignKey('funcionarios', on_delete=models.SET_NULL, null=True, blank=True)
+    id_estoque = models.AutoField(primary_key=True)  # Identificador numérico do registro de estoque.
+    quantidade = models.IntegerField()  # Quantidade registrada na entrada.
+    quantidade_saida = models.PositiveIntegerField(default=0)  # Quantidade retirada, sem permitir valores negativos.
+    data_entrada = models.DateField(auto_now_add=True)  # Data preenchida automaticamente na criação.
+    data_saida = models.DateField(null=True, blank=True)  # Data opcional da saída.
+    id_peca = models.ForeignKey('pecas', on_delete=models.CASCADE)  # Peça contabilizada neste registro.
+    id_fornecedor = models.ForeignKey('fornecedores', on_delete=models.CASCADE)  # Fornecedor da entrada.
+    id_equipamento = models.ForeignKey('equipamentos', on_delete=models.SET_NULL, null=True, blank=True)  # Equipamento associado, se houver.
+    id_funcionario = models.ForeignKey('funcionarios', on_delete=models.SET_NULL, null=True, blank=True)  # Funcionário associado, se houver.
 
-    def __str__(self):
-        return f"Estoque {self.id_estoque} - {self.id_peca}"
+    def __str__(self):  # Define o texto usado para identificar o registro.
+        return f"Estoque {self.id_estoque} - {self.id_peca}"  # Inclui o identificador e a peça.
 
 
 class ordem_servico(models.Model):
-    """Representa um 'Chamado' aberto na tela Chamados do wireframe."""
-    id_servico = models.AutoField(primary_key=True)
-    solicitante = models.CharField(max_length=100)
-    email = models.EmailField()
-    telefone = models.CharField(max_length=20)
-    local = models.CharField(max_length=100, blank=True, default='')
-    id_veiculo = models.ForeignKey('veiculos', on_delete=models.SET_NULL, null=True, blank=True)
-    id_peca = models.ForeignKey('pecas', on_delete=models.CASCADE)
-    data_abertura = models.DateField(auto_now_add=True)
-    status = models.CharField(
-        max_length=20,
-        choices=[('aberta', 'Aberta'), ('em andamento', 'Em Andamento'), ('concluido', 'Concluído')],
-        default='aberta',
+    """Representa um 'Chamado' aberto na tela Chamados do wireframe."""  # Documenta a finalidade deste modelo.
+    id_servico = models.AutoField(primary_key=True)  # Identificador numérico do chamado.
+    solicitante = models.CharField(max_length=100)  # Nome de quem abriu o chamado.
+    email = models.EmailField()  # E-mail para contato com o solicitante.
+    telefone = models.CharField(max_length=20)  # Telefone para contato.
+    local = models.CharField(max_length=100, blank=True, default='')  # Local opcional relacionado ao chamado.
+    id_veiculo = models.ForeignKey('veiculos', on_delete=models.SET_NULL, null=True, blank=True)  # Veículo associado, se informado.
+    id_peca = models.ForeignKey('pecas', on_delete=models.CASCADE)  # Peça relacionada ao chamado.
+    data_abertura = models.DateField(auto_now_add=True)  # Data preenchida automaticamente na abertura.
+    status = models.CharField(  # Etapa atual de atendimento do chamado.
+        max_length=20,  # Limita o tamanho do status persistido.
+        choices=[('aberta', 'Aberta'), ('em andamento', 'Em Andamento'), ('concluido', 'Concluído')],  # Define os estados aceitos.
+        default='aberta',  # Inicia cada chamado como aberto.
     )
-    id_funcionario = models.ForeignKey('funcionarios', on_delete=models.SET_NULL, null=True, blank=True)
-    equipamentos = models.ForeignKey('equipamentos', on_delete=models.SET_NULL, null=True, blank=True)
+    id_funcionario = models.ForeignKey('funcionarios', on_delete=models.SET_NULL, null=True, blank=True)  # Responsável associado, se houver.
+    equipamentos = models.ForeignKey('equipamentos', on_delete=models.SET_NULL, null=True, blank=True)  # Equipamento associado, se houver.
 
-    def __str__(self):
-        return f"Chamado {self.id_servico} - {self.solicitante} ({self.get_status_display()})"
+    def __str__(self):  # Define o rótulo legível do chamado.
+        return f"Chamado {self.id_servico} - {self.solicitante} ({self.get_status_display()})"  # Inclui identificador, solicitante e status.
 
-    def save(self, *args, **kwargs):
-        equipamento_anterior_id = None
-        if self.pk:
-            equipamento_anterior_id = (
-                type(self).objects.filter(pk=self.pk)
-                .values_list('equipamentos_id', flat=True)
-                .first()
-            )
+    def save(self, *args, **kwargs):  # Valida vínculos e sincroniza o status do equipamento ao salvar.
+        equipamento_anterior_id = None  # Inicializa o identificador do equipamento previamente associado.
+        if self.pk:  # Busca o vínculo anterior somente ao atualizar um chamado existente.
+            equipamento_anterior_id = (  # Armazena o equipamento ligado antes das alterações.
+                type(self).objects.filter(pk=self.pk)  # Restringe a consulta ao chamado atual.
+                .values_list('equipamentos_id', flat=True)  # Lê apenas o identificador do equipamento.
+                .first()  # Obtém o primeiro valor ou None se não houver registro.
+            )  # Conclui a consulta do vínculo anterior.
 
-        with transaction.atomic():
-            equipamento = None
-            if self.equipamentos_id:
-                equipamento = equipamentos.objects.select_for_update().get(pk=self.equipamentos_id)
-                chamado_ativo = type(self).objects.filter(
-                    equipamentos_id=self.equipamentos_id,
-                    status__in=['aberta', 'em andamento'],
-                ).exclude(pk=self.pk).exists()
-                if chamado_ativo and self.status in ['aberta', 'em andamento']:
-                    raise ValidationError('Este equipamento já está vinculado a um chamado ativo.')
+        with transaction.atomic():  # Garante que alterações do chamado e do equipamento sejam atômicas.
+            equipamento = None  # Guarda o equipamento bloqueado durante a validação.
+            if self.equipamentos_id:  # Executa validações quando há equipamento associado.
+                equipamento = equipamentos.objects.select_for_update().get(pk=self.equipamentos_id)  # Bloqueia o registro para evitar atualizações concorrentes.
+                chamado_ativo = type(self).objects.filter(  # Procura outro chamado ativo para o mesmo equipamento.
+                    equipamentos_id=self.equipamentos_id,  # Limita a busca ao equipamento selecionado.
+                    status__in=['aberta', 'em andamento'],  # Considera chamados ainda em atendimento.
+                ).exclude(pk=self.pk).exists()  # Ignora o próprio chamado e verifica se há correspondência.
+                if chamado_ativo and self.status in ['aberta', 'em andamento']:  # Impede dois chamados ativos no mesmo equipamento.
+                    raise ValidationError('Este equipamento já está vinculado a um chamado ativo.')  # Informa o conflito ao usuário.
                 if (
                     self.status in ['aberta', 'em andamento']
                     and equipamento_anterior_id != self.equipamentos_id
                     and equipamento.status != 'disponivel'
-                ):
-                    raise ValidationError('Este equipamento não está disponível para uma nova requisição.')
+                ):  # Verifica se o equipamento novo está disponível para o chamado.
+                    raise ValidationError('Este equipamento não está disponível para uma nova requisição.')  # Rejeita o vínculo indisponível.
 
-            super().save(*args, **kwargs)
+            super().save(*args, **kwargs)  # Persiste o chamado após concluir as validações.
 
-            if equipamento_anterior_id and equipamento_anterior_id != self.equipamentos_id:
-                equipamento_anterior = equipamentos.objects.select_for_update().get(pk=equipamento_anterior_id)
-                if not type(self).objects.filter(
-                    equipamentos_id=equipamento_anterior_id,
-                    status__in=['aberta', 'em andamento'],
-                ).exists():
-                    equipamento_anterior.status = 'disponivel'
-                    equipamento_anterior.save(update_fields=['status'])
+            if equipamento_anterior_id and equipamento_anterior_id != self.equipamentos_id:  # Trata a liberação do equipamento substituído.
+                equipamento_anterior = equipamentos.objects.select_for_update().get(pk=equipamento_anterior_id)  # Bloqueia o equipamento anterior para atualização.
+                if not type(self).objects.filter(  # Confere se algum chamado ativo ainda usa o equipamento anterior.
+                    equipamentos_id=equipamento_anterior_id,  # Restringe a busca ao vínculo anterior.
+                    status__in=['aberta', 'em andamento'],  # Considera apenas chamados ativos.
+                ).exists():  # Verifica se não resta chamado ativo associado.
+                    equipamento_anterior.status = 'disponivel'  # Marca o equipamento sem chamados ativos como disponível.
+                    equipamento_anterior.save(update_fields=['status'])  # Persiste somente o campo de status.
 
-            if equipamento:
-                status_equipamento = 'em uso' if self.status in ['aberta', 'em andamento'] else 'disponivel'
-                if equipamento.status != status_equipamento:
-                    equipamento.status = status_equipamento
-                    equipamento.save(update_fields=['status'])
+            if equipamento:  # Sincroniza o estado do equipamento atual, quando existe.
+                status_equipamento = 'em uso' if self.status in ['aberta', 'em andamento'] else 'disponivel'  # Deriva a situação do status do chamado.
+                if equipamento.status != status_equipamento:  # Evita gravar o mesmo status novamente.
+                    equipamento.status = status_equipamento  # Atualiza o estado em memória.
+                    equipamento.save(update_fields=['status'])  # Persiste somente o campo de status.
 
-    def delete(self, *args, **kwargs):
-        equipamento_id = self.equipamentos_id
-        with transaction.atomic():
-            if equipamento_id:
-                equipamento = equipamentos.objects.select_for_update().get(pk=equipamento_id)
-            resultado = super().delete(*args, **kwargs)
-            if equipamento_id and not type(self).objects.filter(
-                equipamentos_id=equipamento_id,
-                status__in=['aberta', 'em andamento'],
-            ).exists():
-                equipamento.status = 'disponivel'
-                equipamento.save(update_fields=['status'])
-        return resultado
+    def delete(self, *args, **kwargs):  # Exclui o chamado e libera o equipamento quando não houver outros ativos.
+        equipamento_id = self.equipamentos_id  # Guarda o equipamento antes de remover o chamado.
+        with transaction.atomic():  # Mantém exclusão e atualização do equipamento na mesma transação.
+            if equipamento_id:  # Bloqueia o equipamento quando há vínculo associado.
+                equipamento = equipamentos.objects.select_for_update().get(pk=equipamento_id)  # Evita alterações concorrentes nesse registro.
+            resultado = super().delete(*args, **kwargs)  # Exclui o chamado pelo comportamento padrão do Django.
+            if equipamento_id and not type(self).objects.filter(  # Verifica se o equipamento ficou sem chamados ativos.
+                equipamentos_id=equipamento_id,  # Restringe a busca ao equipamento removido do chamado.
+                status__in=['aberta', 'em andamento'],  # Considera apenas chamados ainda ativos.
+            ).exists():  # Confirma que não há outro chamado ativo associado.
+                equipamento.status = 'disponivel'  # Libera o equipamento sem chamados ativos.
+                equipamento.save(update_fields=['status'])  # Persiste somente o campo de status.
+        return resultado  # Retorna o resultado original da exclusão.
 
 
 class orcamento_ia(models.Model):
-    id_orcamento = models.AutoField(primary_key=True)
-    id_veiculo = models.ForeignKey('veiculos', on_delete=models.CASCADE, null=True, blank=True)
-    valor = models.DecimalField(max_digits=10, decimal_places=2)
-    data_orcamento = models.DateField(auto_now_add=True)
-    data_predicao = models.DateField()
-    taxa_desvio = models.DecimalField(max_digits=5, decimal_places=4)
-    previsao_mensal = models.JSONField(default=list, blank=True)
-    status = models.CharField(
-        max_length=20,
-        choices=[('aprovado', 'Aprovado'), ('reprovado', 'Reprovado'), ('pendente', 'Pendente')],
-        default='pendente',
+    id_orcamento = models.AutoField(primary_key=True)  # Identificador numérico do orçamento preditivo.
+    id_veiculo = models.ForeignKey('veiculos', on_delete=models.CASCADE, null=True, blank=True)  # Veículo associado, se informado.
+    valor = models.DecimalField(max_digits=10, decimal_places=2)  # Valor previsto no orçamento.
+    data_orcamento = models.DateField(auto_now_add=True)  # Data preenchida automaticamente na criação.
+    data_predicao = models.DateField()  # Data para a qual a previsão foi calculada.
+    taxa_desvio = models.DecimalField(max_digits=5, decimal_places=4)  # Taxa de desvio registrada para a previsão.
+    previsao_mensal = models.JSONField(default=list, blank=True)  # Dados mensais da previsão em formato JSON.
+    status = models.CharField(  # Resultado atual da avaliação do orçamento.
+        max_length=20,  # Limita o tamanho do status persistido.
+        choices=[('aprovado', 'Aprovado'), ('reprovado', 'Reprovado'), ('pendente', 'Pendente')],  # Define as opções de avaliação.
+        default='pendente',  # Inicia cada orçamento como pendente.
     )
 
-    def __str__(self):
-        return f"Orçamento {self.id_orcamento} - {self.get_status_display()}"
+    def __str__(self):  # Define o rótulo legível do orçamento preditivo.
+        return f"Orçamento {self.id_orcamento} - {self.get_status_display()}"  # Inclui identificador e status traduzido.

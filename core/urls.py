@@ -3,7 +3,6 @@ from . import views  # Importa as funções que atendem às rotas do aplicativo.
 
 urlpatterns = [  # Declara os caminhos públicos e protegidos do app.
     path('accounts/', include('django.contrib.auth.urls')),  # Inclui as rotas padrão de autenticação.
-    path('neymar/', views.pagina_neymar, name='pagina_neymar'),  # Exibe a página especial.
     path('home/', views.home, name='home'),  # Direciona o usuário conforme seu cargo.
     path('', views.login_usuario, name='login'),  # Usa o login como página inicial.
     path('logout/', views.logout_usuario, name='logout'),  # Encerra a sessão autenticada.

@@ -1,54 +1,54 @@
-from datetime import timedelta
-from datetime import date
-from decimal import Decimal
-import json
-import tempfile
-from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import patch
+from datetime import timedelta  # Fornece intervalos usados nos cenários de data.
+from datetime import date  # Constrói datas determinísticas nos testes.
+from decimal import Decimal  # Compara valores monetários sem perda de precisão.
+import json  # Lê relatórios serializados pelo runner de testes.
+import tempfile  # Cria diretórios temporários para os testes.
+from pathlib import Path  # Manipula caminhos usados nos arquivos de teste.
+from types import SimpleNamespace  # Cria objetos simples com atributos para cenários isolados.
+from unittest.mock import patch  # Substitui dependências durante os testes.
 
-from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.files.uploadedfile import SimpleUploadedFile
-from django.http import HttpResponse
-from django.template import TemplateDoesNotExist, TemplateSyntaxError
+from django.core.exceptions import PermissionDenied, ValidationError  # Tipos de erro verificados pelos casos.
+from django.core.files.uploadedfile import SimpleUploadedFile  # Simula arquivos enviados em formulários.
+from django.http import HttpResponse  # Cria uma resposta mínima para o middleware.
+from django.template import TemplateDoesNotExist, TemplateSyntaxError  # Simula falhas de template.
 from django.test import TestCase, Client, RequestFactory, SimpleTestCase, override_settings  # Importa ferramentas para criar e executar testes e simular acessos ao site.
 from django.urls import reverse  # Permite encontrar a URL de uma página pelo nome da rota.
 from django.contrib.auth.models import AnonymousUser, Group, User  # Importa os modelos de usuários e grupos de permissões do Django.
-from django.utils import timezone
+from django.utils import timezone  # Fornece datas locais e horários consistentes.
 
 from .access_control import ROLE_ADMIN, ROLE_BUDGET, ROLE_STOCK  # Importa as constantes que representam os cargos do sistema.
-from .forms import ChamadoForm, OrcamentoIAForm, pedidosForm
-from .middleware import ErrorPageMiddleware
-from .models import (
+from .forms import ChamadoForm, OrcamentoIAForm, pedidosForm  # Formulários exercitados nos testes.
+from .middleware import ErrorPageMiddleware  # Middleware de erros coberto pelos casos.
+from .models import (  # Modelos criados e consultados pelos cenários.
     equipamentos, estoque, fabricantes, fornecedores, funcionarios,
     ordem_servico, orcamento_ia, pecas, pedidos, veiculos,
 )
 
 
 class ErrorPageMiddlewareTest(SimpleTestCase):
-    def setUp(self):
-        self.request = RequestFactory().get('/pagina-inexistente/')
-        self.request.user = AnonymousUser()
-        self.middleware = ErrorPageMiddleware(lambda request: HttpResponse())
+    def setUp(self):  # Prepara requisição e middleware isolados para cada teste.
+        self.request = RequestFactory().get('/pagina-inexistente/')  # Cria uma requisição GET de exemplo.
+        self.request.user = AnonymousUser()  # Associa um usuário anônimo à requisição.
+        self.middleware = ErrorPageMiddleware(lambda request: HttpResponse())  # Cria o middleware com resposta mínima.
 
-    def test_pagina_inexistente_exibe_tela_de_erro(self):
-        response = self.client.get('/pagina-inexistente/')
+    def test_pagina_inexistente_exibe_tela_de_erro(self):  # Verifica a página apresentada para uma rota inexistente.
+        response = self.client.get('/pagina-inexistente/')  # Solicita uma URL que não existe.
 
-        self.assertEqual(response.status_code, 404)
-        self.assertContains(response, 'Página não encontrada', status_code=404)
-        self.assertContains(response, 'Retornar à página de login', status_code=404)
+        self.assertEqual(response.status_code, 404)  # Confirma o status HTTP de não encontrado.
+        self.assertContains(response, 'Página não encontrada', status_code=404)  # Confirma o título da tela.
+        self.assertContains(response, 'Retornar à página de login', status_code=404)  # Confirma a ação de retorno.
 
-    def test_erro_de_template_exibe_tela_de_erro(self):
-        for erro in (
-            TemplateDoesNotExist('template_inexistente.html'),
-            TemplateSyntaxError('Sintaxe inválida no template'),
+    def test_erro_de_template_exibe_tela_de_erro(self):  # Verifica o tratamento de erros de carregamento de template.
+        for erro in (  # Exercita os dois tipos de falha suportados pelo middleware.
+            TemplateDoesNotExist('template_inexistente.html'),  # Simula template ausente.
+            TemplateSyntaxError('Sintaxe inválida no template'),  # Simula sintaxe inválida.
         ):
-            with self.subTest(erro=type(erro).__name__):
-                response = self.middleware.process_exception(self.request, erro)
+            with self.subTest(erro=type(erro).__name__):  # Isola cada tipo de exceção no relatório de teste.
+                response = self.middleware.process_exception(self.request, erro)  # Envia a exceção ao middleware.
 
-                self.assertEqual(response.status_code, 500)
-                self.assertContains(response, 'Erro ao carregar a página', status_code=500)
-                self.assertContains(response, 'Retornar à página de login', status_code=500)
+                self.assertEqual(response.status_code, 500)  # Confirma o status HTTP de erro interno.
+                self.assertContains(response, 'Erro ao carregar a página', status_code=500)  # Confirma o título apresentado.
+                self.assertContains(response, 'Retornar à página de login', status_code=500)  # Confirma a ação de retorno.
 
 
 class ImagensPecasTest(TestCase):  # Testa o armazenamento, a reutilização e a exclusão de imagens das peças.
@@ -108,37 +108,37 @@ class ImagensPecasTest(TestCase):  # Testa o armazenamento, a reutilização e a
 
 
 class PedidosPecasTest(TestCase):
-    def setUp(self):
-        self.fabricante = fabricantes.objects.create(
+    def setUp(self):  # Cria os dados compartilhados pelos testes de pedidos.
+        self.fabricante = fabricantes.objects.create(  # Cadastra o fabricante da peça.
             nome='Fabricante', cnpj='00.000.000/0001-00',
             contato_email='fabricante@teste.com', telefone='111111111',
             site='https://fabricante.test', endereco='Rua A',
         )
-        self.fornecedor = fornecedores.objects.create(
+        self.fornecedor = fornecedores.objects.create(  # Cadastra o fornecedor da peça.
             nome='Fornecedor', cnpj='11.111.111/0001-11',
             razao_social='Fornecedor Teste', contato='Contato', endereco='Rua B',
         )
-        self.peca = pecas.objects.create(
+        self.peca = pecas.objects.create(  # Cadastra a peça que será pedida.
             nome='Filtro de óleo', preco='12.50', fornecedor=self.fornecedor,
             peso=1, id_fabricante=self.fabricante,
         )
-        self.usuario = User.objects.create_user(
+        self.usuario = User.objects.create_user(  # Cria o usuário de estoque do cenário.
             username='estoque_pedidos', password='senha123'
         )
-        self.usuario.groups.add(Group.objects.get(name=ROLE_STOCK))
-        funcionarios.objects.create(nome=self.usuario.username, setor='Estoque')
-        self.client = Client()
-        self.client.force_login(self.usuario)
+        self.usuario.groups.add(Group.objects.get(name=ROLE_STOCK))  # Associa o usuário ao grupo de estoque.
+        funcionarios.objects.create(nome=self.usuario.username, setor='Estoque')  # Cria o registro de funcionário correspondente.
+        self.client = Client()  # Cria o cliente HTTP de teste.
+        self.client.force_login(self.usuario)  # Autentica o usuário no cliente.
 
-    def test_pagina_exibe_formulario_para_fazer_pedido(self):
-        response = self.client.get(reverse('pedidos'))
+    def test_pagina_exibe_formulario_para_fazer_pedido(self):  # Verifica a exibição do formulário de pedido.
+        response = self.client.get(reverse('pedidos'))  # Abre a página de pedidos.
 
-        self.assertEqual(response.status_code, 200)
-        self.assertIsInstance(response.context['form'], pedidosForm)
-        self.assertContains(response, 'Fazer pedido de peças')
+        self.assertEqual(response.status_code, 200)  # Confirma que a página carregou.
+        self.assertIsInstance(response.context['form'], pedidosForm)  # Confirma o tipo do formulário apresentado.
+        self.assertContains(response, 'Fazer pedido de peças')  # Confirma o título da ação.
 
-    def test_funcionario_pode_criar_pedido_de_peca(self):
-        response = self.client.post(
+    def test_funcionario_pode_criar_pedido_de_peca(self):  # Verifica a criação de um pedido válido.
+        response = self.client.post(  # Envia os dados do pedido.
             reverse('pedidos'),
             {
                 'id_peca': self.peca.pk,
@@ -147,20 +147,20 @@ class PedidosPecasTest(TestCase):
             },
         )
 
-        self.assertRedirects(response, reverse('pedidos'))
-        pedido = pedidos.objects.get()
-        self.peca.refresh_from_db()
-        self.assertEqual(pedido.id_peca, self.peca)
-        self.assertEqual(pedido.quantidade, 4)
-        self.assertEqual(pedido.preco, self.peca.preco)
-        self.assertEqual(pedido.valor_total, 50)
-        self.assertEqual(pedido.id_fornecedor, self.fornecedor)
-        self.assertEqual(pedido.id_fabricante, self.fabricante)
-        self.assertEqual(pedido.id_funcionario.nome, self.usuario.username)
-        self.assertEqual(pedido.status, 'pendente')
+        self.assertRedirects(response, reverse('pedidos'))  # Confirma o redirecionamento após salvar.
+        pedido = pedidos.objects.get()  # Recupera o pedido criado.
+        self.peca.refresh_from_db()  # Atualiza a peça consultada.
+        self.assertEqual(pedido.id_peca, self.peca)  # Confirma a peça associada.
+        self.assertEqual(pedido.quantidade, 4)  # Confirma a quantidade solicitada.
+        self.assertEqual(pedido.preco, self.peca.preco)  # Confirma o preço copiado da peça.
+        self.assertEqual(pedido.valor_total, 50)  # Confirma o valor total calculado.
+        self.assertEqual(pedido.id_fornecedor, self.fornecedor)  # Confirma o fornecedor associado.
+        self.assertEqual(pedido.id_fabricante, self.fabricante)  # Confirma o fabricante associado.
+        self.assertEqual(pedido.id_funcionario.nome, self.usuario.username)  # Confirma o funcionário solicitante.
+        self.assertEqual(pedido.status, 'pendente')  # Confirma o status inicial do pedido.
 
     def test_pedido_criado_aparece_na_tabela_de_pedidos_realizados(self):
-        response = self.client.post(
+        response = self.client.post(  # Envia o pedido e segue o redirecionamento para verificar a tabela.
             reverse('pedidos'),
             {
                 'id_peca': self.peca.pk,
@@ -170,23 +170,23 @@ class PedidosPecasTest(TestCase):
             follow=True,
         )
 
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Filtro de óleo')
-        self.assertContains(response, 'Fornecedor')
-        self.assertContains(response, 'Pedido pendente')
-        self.assertEqual(response.context['pedidos_lista'].count(), 1)
+        self.assertEqual(response.status_code, 200)  # Confirma que a página final foi carregada.
+        self.assertContains(response, 'Filtro de óleo')  # Confirma a peça listada.
+        self.assertContains(response, 'Fornecedor')  # Confirma o fornecedor listado.
+        self.assertContains(response, 'Pedido pendente')  # Confirma o status inicial exibido.
+        self.assertEqual(response.context['pedidos_lista'].count(), 1)  # Confirma a quantidade de pedidos no contexto.
 
-    def test_pedidos_sao_exibidos_em_ordem_crescente_de_id(self):
-        pedido_com_id_menor = pedidos.objects.create(
-            id_peca=self.peca,
-            quantidade=1,
-            preco=self.peca.preco,
-            valor_total=self.peca.preco,
-            data_entrega='2026-12-15',
-            id_fornecedor=self.fornecedor,
-            id_fabricante=self.fabricante,
+    def test_pedidos_sao_exibidos_em_ordem_crescente_de_id(self):  # Verifica a ordenação dos pedidos na listagem.
+        pedido_com_id_menor = pedidos.objects.create(  # Cria o primeiro pedido do cenário.
+            id_peca=self.peca,  # Associa a peça de teste.
+            quantidade=1,  # Solicita uma unidade.
+            preco=self.peca.preco,  # Usa o preço cadastrado para a peça.
+            valor_total=self.peca.preco,  # Define o total de uma unidade.
+            data_entrega='2026-12-15',  # Informa uma data prevista.
+            id_fornecedor=self.fornecedor,  # Associa o fornecedor de teste.
+            id_fabricante=self.fabricante,  # Associa o fabricante de teste.
         )
-        pedido_com_id_maior = pedidos.objects.create(
+        pedido_com_id_maior = pedidos.objects.create(  # Cria o pedido seguinte para comparar a ordem.
             id_peca=self.peca,
             quantidade=1,
             preco=self.peca.preco,
@@ -196,17 +196,17 @@ class PedidosPecasTest(TestCase):
             id_fabricante=self.fabricante,
         )
 
-        response = self.client.get(reverse('pedidos'))
-        pedidos_exibidos = list(response.context['pedidos_lista'])
+        response = self.client.get(reverse('pedidos'))  # Abre a página de pedidos.
+        pedidos_exibidos = list(response.context['pedidos_lista'])  # Materializa os pedidos apresentados.
 
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(
+        self.assertEqual(response.status_code, 200)  # Confirma que a página carregou.
+        self.assertEqual(  # Compara a ordem exibida com os identificadores crescentes.
             [pedido.id_pedido for pedido in pedidos_exibidos],
             [pedido_com_id_menor.id_pedido, pedido_com_id_maior.id_pedido],
         )
 
-    def test_pedido_enviado_pode_ser_marcado_como_entregue(self):
-        pedido = pedidos.objects.create(
+    def test_pedido_enviado_pode_ser_marcado_como_entregue(self):  # Verifica a transição de enviado para entregue.
+        pedido = pedidos.objects.create(  # Cria um pedido já enviado.
             id_peca=self.peca,
             quantidade=2,
             preco=self.peca.preco,
@@ -217,16 +217,16 @@ class PedidosPecasTest(TestCase):
             status='enviado',
         )
 
-        response = self.client.post(
+        response = self.client.post(  # Envia a solicitação de conclusão do pedido.
             reverse('marcar_pedido_entregue', args=[pedido.id_pedido])
         )
 
-        self.assertRedirects(response, reverse('pedidos'))
-        pedido.refresh_from_db()
-        self.assertEqual(pedido.status, 'entregue')
+        self.assertRedirects(response, reverse('pedidos'))  # Confirma o retorno à página de pedidos.
+        pedido.refresh_from_db()  # Atualiza o estado persistido.
+        self.assertEqual(pedido.status, 'entregue')  # Confirma a transição de status.
 
-    def test_pedido_pendente_nao_pode_ser_marcado_como_entregue(self):
-        pedido = pedidos.objects.create(
+    def test_pedido_pendente_nao_pode_ser_marcado_como_entregue(self):  # Verifica que pedido pendente não pode ser concluído.
+        pedido = pedidos.objects.create(  # Cria um pedido ainda pendente.
             id_peca=self.peca,
             quantidade=2,
             preco=self.peca.preco,
@@ -237,17 +237,17 @@ class PedidosPecasTest(TestCase):
             status='pendente',
         )
 
-        response = self.client.post(
+        response = self.client.post(  # Tenta marcar o pedido pendente como entregue.
             reverse('marcar_pedido_entregue', args=[pedido.id_pedido])
         )
 
-        self.assertRedirects(response, reverse('pedidos'))
-        pedido.refresh_from_db()
-        self.assertEqual(pedido.status, 'pendente')
+        self.assertRedirects(response, reverse('pedidos'))  # Confirma o redirecionamento após a tentativa.
+        pedido.refresh_from_db()  # Atualiza o objeto a partir do banco.
+        self.assertEqual(pedido.status, 'pendente')  # Confirma que o status foi preservado.
 
-    def test_pedido_pendente_muda_para_enviado_apos_tres_dias(self):
-        agora = timezone.now()
-        pedido_antigo = pedidos.objects.create(
+    def test_pedido_pendente_muda_para_enviado_apos_tres_dias(self):  # Verifica o envio automático de pedidos antigos.
+        agora = timezone.now()  # Fixa o horário usado para comparar a idade dos pedidos.
+        pedido_antigo = pedidos.objects.create(  # Cria um pedido que será retrodatado.
             id_peca=self.peca,
             quantidade=2,
             preco=self.peca.preco,
@@ -257,7 +257,7 @@ class PedidosPecasTest(TestCase):
             id_fabricante=self.fabricante,
             status='pendente',
         )
-        pedido_recente = pedidos.objects.create(
+        pedido_recente = pedidos.objects.create(  # Cria um pedido que deve permanecer pendente.
             id_peca=self.peca,
             quantidade=1,
             preco=self.peca.preco,
@@ -267,21 +267,21 @@ class PedidosPecasTest(TestCase):
             id_fabricante=self.fabricante,
             status='pendente',
         )
-        pedidos.objects.filter(pk=pedido_antigo.pk).update(
+        pedidos.objects.filter(pk=pedido_antigo.pk).update(  # Ajusta a data de criação do pedido antigo.
             data_criacao=agora - timedelta(days=3)
         )
 
-        with patch('core.views.timezone.now', return_value=agora):
-            response = self.client.get(reverse('pedidos'))
+        with patch('core.views.timezone.now', return_value=agora):  # Mantém o relógio estável durante a view.
+            response = self.client.get(reverse('pedidos'))  # Acessa a página que atualiza os pedidos antigos.
 
-        self.assertEqual(response.status_code, 200)
-        pedido_antigo.refresh_from_db()
-        pedido_recente.refresh_from_db()
-        self.assertEqual(pedido_antigo.status, 'enviado')
-        self.assertEqual(pedido_recente.status, 'pendente')
+        self.assertEqual(response.status_code, 200)  # Confirma que a página foi exibida.
+        pedido_antigo.refresh_from_db()  # Atualiza o pedido antigo após a view.
+        pedido_recente.refresh_from_db()  # Atualiza o pedido recente após a view.
+        self.assertEqual(pedido_antigo.status, 'enviado')  # Confirma a atualização do pedido antigo.
+        self.assertEqual(pedido_recente.status, 'pendente')  # Confirma que o pedido recente não foi alterado.
 
-    def test_quantidade_invalida_nao_cria_pedido(self):
-        response = self.client.post(
+    def test_quantidade_invalida_nao_cria_pedido(self):  # Verifica que uma quantidade inválida impede o cadastro.
+        response = self.client.post(  # Envia uma quantidade menor que o mínimo permitido.
             reverse('pedidos'),
             {
                 'id_peca': self.peca.pk,
@@ -290,9 +290,9 @@ class PedidosPecasTest(TestCase):
             },
         )
 
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'maior ou igual a 1')
-        self.assertFalse(pedidos.objects.exists())
+        self.assertEqual(response.status_code, 200)  # Confirma que o formulário inválido é reapresentado.
+        self.assertContains(response, 'maior ou igual a 1')  # Confirma a mensagem de validação.
+        self.assertFalse(pedidos.objects.exists())  # Garante que nenhum pedido foi criado.
 
 
 class PermissoesPorCargoTest(TestCase):  # Agrupa os testes de permissões e funcionalidades de cada cargo.
